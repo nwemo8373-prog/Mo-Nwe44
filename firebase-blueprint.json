@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private authenticated user settings and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Display name" },
+        "preferredLanguage": { "type": "string", "enum": ["ar", "en"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "CreatorProfile": {
+      "title": "CreatorProfile",
+      "description": "Public creator showcase without PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "bio": { "type": "string" },
+        "totalVideos": { "type": "integer" },
+        "totalViews": { "type": "integer" },
+        "totalDownloads": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "totalVideos", "totalViews", "totalDownloads", "updatedAt"]
+    },
+    "VideoProject": {
+      "title": "VideoProject",
+      "description": "User video creation project stored under users/{userId}/projects/{projectId}.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "style": { "type": "string", "enum": ["PENCIL_ANIME", "CINEMATIC_ANIME", "EDUCATIONAL", "STORYTELLING", "SOCIAL_SHORTS"] },
+        "status": { "type": "string", "enum": ["DRAFT", "PROCESSING", "COMPLETED", "FAILED"] },
+        "privacy": { "type": "string", "enum": ["PUBLIC", "UNLISTED", "PRIVATE"] },
+        "aspectRatio": { "type": "string", "enum": ["RATIO_16_9", "RATIO_9_16", "RATIO_1_1"] },
+        "quality": { "type": "string", "enum": ["HD_720P", "FHD_1080P", "UHD_4K"] },
+        "durationSec": { "type": "integer" },
+        "scriptSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "description", "style", "status", "privacy", "aspectRatio", "quality", "durationSec", "createdAt", "updatedAt"]
+    },
+    "PublicVideo": {
+      "title": "PublicVideo",
+      "description": "Shared public or unlisted video metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "slug": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "style": { "type": "string", "enum": ["PENCIL_ANIME", "CINEMATIC_ANIME", "EDUCATIONAL", "STORYTELLING", "SOCIAL_SHORTS"] },
+        "privacy": { "type": "string", "enum": ["PUBLIC", "UNLISTED"] },
+        "aspectRatio": { "type": "string", "enum": ["RATIO_16_9", "RATIO_9_16", "RATIO_1_1"] },
+        "quality": { "type": "string", "enum": ["HD_720P", "FHD_1080P", "UHD_4K"] },
+        "durationSec": { "type": "integer" },
+        "repostedFromSlug": { "type": "string" },
+        "viewsCount": { "type": "integer" },
+        "downloadsCount": { "type": "integer" },
+        "sharesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "creatorName", "slug", "title", "description", "category", "style", "privacy", "aspectRatio", "quality", "durationSec", "viewsCount", "downloadsCount", "sharesCount", "createdAt", "updatedAt"]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Error and telemetry log entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "level": { "type": "string", "enum": ["INFO", "WARN", "ERROR"] },
+        "source": { "type": "string" },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "level", "source", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserAccount" },
+      "description": "Private user account document."
+    },
+    "/creators/{userId}": {
+      "schema": { "$ref": "CreatorProfile" },
+      "description": "Public creator showcase without PII."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "VideoProject" },
+      "description": "User video projects."
+    },
+    "/public_videos/{videoId}": {
+      "schema": { "$ref": "PublicVideo" },
+      "description": "Public and unlisted shared video catalog."
+    },
+    "/admin_logs/{logId}": {
+      "schema": { "$ref": "AdminLog" },
+      "description": "System diagnostics and error logs."
+    }
+  }
+}

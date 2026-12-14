@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">NEGM AI</string>
+    <string name="brand_title">NEGM AI STUDIO</string>
+    <string name="brand_tagline">Create Beyond Imagination.</string>
+    <string name="brand_tagline_ar">أبدع بلا حدود.</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_studio">AI Studio</string>
+    <string name="nav_explore">Explore</string>
+    <string name="nav_projects">Projects</string>
+    <string name="nav_editor">Editor</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="continue_local_studio">Continue in Local Studio</string>
+</resources>

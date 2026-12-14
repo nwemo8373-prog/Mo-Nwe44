@@ -1,0 +1,6 @@
+{
+  "name": "NEGM AI",
+  "description": "NEGM AI STUDIO — AI Video, Pencil Anime, Script & Voice Creation Platform",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
