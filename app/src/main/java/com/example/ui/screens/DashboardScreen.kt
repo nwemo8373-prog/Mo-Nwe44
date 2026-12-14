@@ -93,6 +93,7 @@ fun DashboardScreen(
     downloads: List<DownloadHistoryEntity>,
     batchProgress: Map<String, RenderState>,
     onOpenStudio: (VideoStyle, AspectRatioOption) -> Unit,
+    onOpenPencilStudio: () -> Unit = {},
     onOpenEditor: () -> Unit,
     onOpenExplore: () -> Unit,
     onOpenProjects: () -> Unit,
@@ -122,8 +123,8 @@ fun DashboardScreen(
         StudioToolAction("ai_anime", "استوديو الأنيمي", "AI Anime Studio", Icons.Default.AutoAwesome, NegmVioletGlow) {
             onOpenStudio(VideoStyle.CINEMATIC_ANIME, AspectRatioOption.RATIO_16_9)
         },
-        StudioToolAction("pencil_anime", "أنيمي قلم رصاص", "AI Pencil Animation", Icons.Default.Brush, Color(0xFFE2E8F0)) {
-            onOpenStudio(VideoStyle.PENCIL_ANIME, AspectRatioOption.RATIO_16_9)
+        StudioToolAction("pencil_anime", "استوديو القلم الرصاص", "Pencil Anime Studio", Icons.Default.Brush, Color(0xFFE2E8F0)) {
+            onOpenPencilStudio()
         },
         StudioToolAction("ai_voice", "مولّد الصوت العربي", "AI Voice Generator", Icons.Default.GraphicEq, NegmElectricBlue) {
             onOpenStudio(VideoStyle.EDUCATIONAL, AspectRatioOption.RATIO_16_9)

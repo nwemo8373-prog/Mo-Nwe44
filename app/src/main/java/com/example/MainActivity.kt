@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FolderCopy
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.VideoSettings
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -70,6 +71,7 @@ import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.EditorScreen
 import com.example.ui.screens.EngineManagerScreen
 import com.example.ui.screens.ExploreDemosScreen
+import com.example.ui.screens.PencilAnimeStudioScreen
 import com.example.ui.screens.ProjectFilterTab
 import com.example.ui.screens.ProjectsAndDownloadsScreen
 import com.example.ui.screens.SettingsAndProfileScreen
@@ -86,6 +88,7 @@ import kotlinx.coroutines.launch
 object NegmRoutes {
     const val DASHBOARD = "dashboard"
     const val STUDIO = "studio"
+    const val PENCIL_STUDIO = "pencil_studio"
     const val EXPLORE = "explore"
     const val EDITOR = "editor"
     const val PROJECTS = "projects"
@@ -142,7 +145,7 @@ fun NegmStudioAppRoot(initialDeepLinkSlug: String? = null) {
     val firebaseAuth = remember(context) { FirebaseRuntime.getAuthOrNull(context) }
 
     var currentUser by remember { mutableStateOf<FirebaseUser?>(firebaseAuth?.currentUser) }
-    var localStudioEntered by remember { mutableStateOf(!isFirebaseReady) }
+    var localStudioEntered by remember { mutableStateOf(false) }
 
     DisposableEffect(firebaseAuth) {
         if (firebaseAuth == null) {
@@ -163,7 +166,11 @@ fun NegmStudioAppRoot(initialDeepLinkSlug: String? = null) {
             AuthScreen(
                 isArabic = settings.isArabic,
                 onToggleLanguage = { scope.launch { settingsRepo.setArabic(!settings.isArabic) } },
-                onAuthSuccess = { currentUser = firebaseAuth?.currentUser },
+                onAuthSuccess = {
+                    currentUser = firebaseAuth?.currentUser
+                    localStudioEntered = false
+                    scope.launch { settingsRepo.setLocalStudioMode(false) }
+                },
                 onEnterLocalStudio = {
                     localStudioEntered = true
                     scope.launch { settingsRepo.setLocalStudioMode(true) }
@@ -253,6 +260,14 @@ fun NegmMainShell(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = NegmObsidian.copy(alpha = 0.94f)),
                     title = { NegmBrandLogo(size = 34.dp, showWordmark = true, isArabic = isArabic) },
                     actions = {
+                        if (isLocalMode) {
+                            IconButton(
+                                onClick = onSignedOut,
+                                modifier = Modifier.testTag("topbar_signin_btn"),
+                            ) {
+                                Icon(Icons.Default.Login, contentDescription = "Sign In / Create Account", tint = NegmElectricBlue)
+                            }
+                        }
                         IconButton(
                             onClick = { viewModel.toggleLanguage(!isArabic) },
                             modifier = Modifier.testTag("topbar_lang_btn"),
@@ -317,6 +332,7 @@ fun NegmMainShell(
                                 viewModel.startNewProject(style, aspect)
                                 navigateTop(NegmRoutes.STUDIO)
                             },
+                            onOpenPencilStudio = { navController.navigate(NegmRoutes.PENCIL_STUDIO) },
                             onOpenEditor = { navigateTop(NegmRoutes.EDITOR) },
                             onOpenExplore = { navigateTop(NegmRoutes.EXPLORE) },
                             onOpenProjects = { navigateTop(NegmRoutes.PROJECTS) },
@@ -325,6 +341,13 @@ fun NegmMainShell(
                             onOpenSettings = { navController.navigate(NegmRoutes.SETTINGS) },
                             onOpenAdmin = { navController.navigate(NegmRoutes.ADMIN) },
                             onOpenVideo = { slug -> navController.navigate(NegmRoutes.videoDetail(slug)) },
+                        )
+                    }
+                    composable(NegmRoutes.PENCIL_STUDIO) {
+                        PencilAnimeStudioScreen(
+                            viewModel = viewModel,
+                            isArabic = isArabic,
+                            onAppliedToVideo = { navigateTop(NegmRoutes.STUDIO) },
                         )
                     }
                     composable(NegmRoutes.STUDIO) {

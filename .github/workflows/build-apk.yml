@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 jobs:
   build-android-apk:
@@ -80,13 +82,37 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.${{ github.run_number }}"
+          TAG="v1.0.${{ github.run_number }}.${{ github.run_attempt }}"
           APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
           if [ ! -f "$APK_PATH" ]; then
             echo "APK not found at $APK_PATH"
             exit 1
           fi
-          gh release create "$TAG" "$APK_PATH#NEGM-AI-STUDIO-debug.apk" \
-            --title "NEGM AI STUDIO $TAG" \
-            --notes "Automated Debug APK build (${{ github.sha }}). Built with Android SDK 36 and Gradle 9.3.1." \
-            --prerelease
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_PATH#NEGM-AI-STUDIO-debug.apk" --clobber
+          else
+            gh release create "$TAG" "$APK_PATH#NEGM-AI-STUDIO-debug.apk" \
+              --title "NEGM AI STUDIO $TAG" \
+              --notes "Automated Debug APK build (${{ github.sha }}). Built with Android SDK 36 and Gradle 9.3.1." \
+              --latest
+          fi
+
+  deploy-pages:
+    needs: build-android-apk
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './docs'
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

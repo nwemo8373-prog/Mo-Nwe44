@@ -63,4 +63,11 @@ class SettingsRepository(private val context: Context) {
             }
         }
     }
+
+    suspend fun setLocalCreatorName(name: String) {
+        val clean = name.trim().take(80).ifBlank { return }
+        context.negmPrefsDataStore.edit { prefs ->
+            prefs[Keys.LOCAL_CREATOR_NAME] = clean
+        }
+    }
 }

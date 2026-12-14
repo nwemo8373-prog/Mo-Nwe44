@@ -232,7 +232,7 @@ class FirestoreRepository(
 
     suspend fun incrementVideoMetric(slug: String, field: String): Result<Unit> {
         val firestore = db ?: return Result.failure(IllegalStateException("Firebase not configured"))
-        if (field !in setOf("viewsCount", "downloadsCount", "sharesCount")) {
+        if (field !in setOf("viewsCount", "downloadsCount", "sharesCount", "likesCount")) {
             return Result.failure(IllegalArgumentException("Unsupported metric field"))
         }
         val path = "public_videos/$slug"
@@ -253,6 +253,191 @@ class FirestoreRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path, context)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateCreatorBio(displayName: String, bio: String): Result<Unit> {
+        val firestore = db ?: return Result.failure(IllegalStateException("Firebase not configured"))
+        var path = "creators"
+        return try {
+            val uid = requireUserId()
+            val cleanName = displayName.take(80).ifBlank { "Creator" }
+            val cleanBio = bio.take(300)
+            val userRef = firestore.collection("users").document(uid)
+            path = userRef.path
+            if (userRef.get().await().exists()) {
+                userRef.update(
+                    mapOf(
+                        "displayName" to cleanName,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                ).await()
+            }
+            val creatorRef = firestore.collection("creators").document(uid)
+            path = creatorRef.path
+            if (creatorRef.get().await().exists()) {
+                creatorRef.update(
+                    mapOf(
+                        "displayName" to cleanName,
+                        "bio" to cleanBio,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                ).await()
+            } else {
+                creatorRef.set(
+                    com.example.model.CreatorProfileDoc(
+                        userId = uid,
+                        displayName = cleanName,
+                        bio = cleanBio,
+                    ).toWriteMap()
+                ).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path, context)
+            Result.failure(e)
+        }
+    }
+
+    fun observeVideoComments(slug: String): Flow<List<com.example.model.VideoCommentDoc>> {
+        val firestore = db ?: return flowOf(emptyList())
+        if (auth?.currentUser?.uid.isNullOrBlank() || slug.isBlank()) return flowOf(emptyList())
+        val path = "public_videos/$slug/comments"
+        return firestore.collection("public_videos").document(slug).collection("comments")
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .limit(50)
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(
+                    com.example.model.VideoCommentDoc::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE,
+                )
+            }
+            .catch { error ->
+                val firestoreError = generateSequence(error) { it.cause }
+                    .filterIsInstance<FirebaseFirestoreException>()
+                    .firstOrNull()
+                if (firestoreError == null && error is CancellationException) throw error
+                handleFirestoreError(firestoreError ?: error, OperationType.LIST, path, context)
+                throw error
+            }
+    }
+
+    suspend fun postVideoComment(slug: String, authorName: String, text: String): Result<Unit> {
+        val firestore = db ?: return Result.failure(IllegalStateException("Firebase not configured"))
+        val cleanText = text.trim().take(600)
+        if (cleanText.isBlank()) return Result.failure(IllegalArgumentException("Comment cannot be empty"))
+        val commentId = "c_${System.currentTimeMillis()}"
+        val path = "public_videos/$slug/comments/$commentId"
+        return try {
+            val uid = requireUserId()
+            val payload = com.example.model.VideoCommentDoc(
+                userId = uid,
+                authorName = authorName,
+                text = cleanText,
+            ).toCreateMap()
+            firestore.collection("public_videos").document(slug)
+                .collection("comments").document(commentId)
+                .set(payload)
+                .await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path, context)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun toggleLikeVideo(slug: String): Result<Boolean> {
+        val firestore = db ?: return Result.failure(IllegalStateException("Firebase not configured"))
+        var path = "public_videos/$slug/likes"
+        return try {
+            val uid = requireUserId()
+            val videoRef = firestore.collection("public_videos").document(slug)
+            val likeRef = videoRef.collection("likes").document(uid)
+            path = likeRef.path
+            val likeSnap = likeRef.get().await()
+            val videoSnap = videoRef.get().await()
+            if (likeSnap.exists()) {
+                likeRef.delete().await()
+                if (videoSnap.exists()) {
+                    val cur = videoSnap.getLong("likesCount") ?: 0L
+                    if (cur > 0L) {
+                        videoRef.update(
+                            mapOf(
+                                "likesCount" to FieldValue.increment(-1L),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            )
+                        ).await()
+                    }
+                }
+                Result.success(false)
+            } else {
+                likeRef.set(
+                    mapOf(
+                        "userId" to uid,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                    )
+                ).await()
+                if (videoSnap.exists()) {
+                    videoRef.update(
+                        mapOf(
+                            "likesCount" to FieldValue.increment(1L),
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        )
+                    ).await()
+                }
+                Result.success(true)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path, context)
+            Result.failure(e)
+        }
+    }
+
+    fun observeSketchPresets(userId: String): Flow<List<com.example.model.SketchPresetDoc>> {
+        val firestore = db ?: return flowOf(emptyList())
+        if (userId.isBlank() || auth?.currentUser?.uid != userId) return flowOf(emptyList())
+        val path = "users/$userId/sketch_presets"
+        return firestore.collection("users").document(userId).collection("sketch_presets")
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(
+                    com.example.model.SketchPresetDoc::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE,
+                )
+            }
+            .catch { error ->
+                val firestoreError = generateSequence(error) { it.cause }
+                    .filterIsInstance<FirebaseFirestoreException>()
+                    .firstOrNull()
+                if (firestoreError == null && error is CancellationException) throw error
+                handleFirestoreError(firestoreError ?: error, OperationType.LIST, path, context)
+                throw error
+            }
+    }
+
+    suspend fun saveSketchPreset(doc: com.example.model.SketchPresetDoc): Result<Unit> {
+        val firestore = db ?: return Result.failure(IllegalStateException("Firebase not configured"))
+        val presetId = "sp_${System.currentTimeMillis()}"
+        var path = "users/unknown/sketch_presets/$presetId"
+        return try {
+            val uid = requireUserId()
+            val ref = firestore.collection("users").document(uid)
+                .collection("sketch_presets").document(presetId)
+            path = ref.path
+            ref.set(doc.copy(userId = uid).toCreateMap()).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path, context)
             Result.failure(e)
         }
     }

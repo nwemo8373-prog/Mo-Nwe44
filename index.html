@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEGM AI STUDIO — Create Beyond Imagination</title>
+  <meta name="description" content="NEGM AI STUDIO — AI Video, Pencil Anime Studio, Voice & Story Creation Platform for Android." />
+  <style>
+    :root {
+      --bg: #05060d;
+      --surface: rgba(18, 22, 42, 0.78);
+      --border: rgba(124, 92, 255, 0.35);
+      --violet: #7c5cff;
+      --blue: #00d2ff;
+      --emerald: #22c55e;
+      --text: #f3f5ff;
+      --muted: #a6b0d6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(124, 92, 255, 0.25), transparent 42%),
+        radial-gradient(circle at 84% 22%, rgba(0, 210, 255, 0.22), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+      padding: 24px 16px 48px;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      font-size: 1.15rem;
+    }
+    .logo-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--violet), var(--blue));
+      display: grid;
+      place-items: center;
+      color: #05060d;
+      font-weight: 900;
+      box-shadow: 0 0 24px rgba(0, 210, 255, 0.35);
+    }
+    .lang-btn {
+      background: var(--surface);
+      color: var(--blue);
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .hero {
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 32px 24px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      margin-bottom: 24px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: rgba(34, 197, 94, 0.14);
+      color: var(--emerald);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: clamp(1.9rem, 4.5vw, 3rem);
+      background: linear-gradient(90deg, #ffffff, var(--blue), var(--violet));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+    .subtitle {
+      color: var(--muted);
+      max-width: 680px;
+      margin: 0 auto 24px;
+      font-size: 1.05rem;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 24px;
+      border-radius: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--violet), var(--blue));
+      color: #05060d;
+      box-shadow: 0 10px 28px rgba(124, 92, 255, 0.35);
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      padding: 20px;
+    }
+    .card h3 {
+      color: var(--blue);
+      margin-bottom: 6px;
+      font-size: 1.05rem;
+    }
+    .card p {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    footer {
+      margin-top: 32px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo-badge">N</div>
+        <span>NEGM AI STUDIO</span>
+      </div>
+      <button id="langToggle" class="lang-btn" type="button">English</button>
+    </div>
+
+    <section class="hero">
+      <span id="statusPill" class="pill">Android APK Ready • GitHub Actions CI</span>
+      <h1 id="heroTitle">أبدع بلا حدود مع NEGM AI STUDIO</h1>
+      <p id="heroSub" class="subtitle">
+        منصة إنتاج فيديوهات الذكاء الاصطناعي، استوديو Pencil Anime Sketch لتحويل الصور واللقطات إلى رسومات أنيمي متحركة،
+        توليد السيناريوهات والصوت، والمزامنة السحابية الكاملة عبر Firebase.
+      </p>
+      <div class="actions">
+        <a id="downloadApkBtn" class="btn btn-primary" href="https://github.com/nwemo8373-prog?tab=repositories" rel="noopener">
+          ⬇️ تحميل أحدث نسخة Android APK
+        </a>
+        <a id="releasesBtn" class="btn btn-secondary" href="https://github.com/nwemo8373-prog?tab=repositories" rel="noopener">
+          📦 كل الإصدارات على GitHub Releases
+        </a>
+      </div>
+    </section>
+
+    <section class="grid">
+      <article class="card">
+        <h3 id="f1Title">🎨 Pencil Anime Studio</h3>
+        <p id="f1Desc">فلاتر Graphite Pencil وManga Ink وCharcoal وCrosshatch وBlueprint بالتحكم الدقيق في الحدة والتباين والملمس.</p>
+      </article>
+      <article class="card">
+        <h3 id="f2Title">🎬 محرك الفيديو الحقيقي MP4</h3>
+        <p id="f2Desc">توليد وتحريك المشاهد فعلياً إلى ملفات MP4 H.264/AAC مع مسارات صوتية وموسيقى متزامنة.</p>
+      </article>
+      <article class="card">
+        <h3 id="f3Title">☁️ Firebase Cloud &amp; Auth</h3>
+        <p id="f3Desc">تسجيل دخول وإنشاء حساب منشئ، إعجابات وتعليقات فورية، وحفظ فلاتر الرسم والمشاريع سحابياً.</p>
+      </article>
+      <article class="card">
+        <h3 id="f4Title">🌐 عربي RTL / English LTR</h3>
+        <p id="f4Desc">تصميم Dark Premium متجاوب للهواتف والأجهزة اللوحية بدعم كامل للغتين العربية والإنجليزية.</p>
+      </article>
+    </section>
+
+    <footer id="footerText">
+      NEGM AI STUDIO — Create Beyond Imagination • Automated Build Portal
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const host = window.location.hostname || "";
+      const pathParts = window.location.pathname.split("/").filter(Boolean);
+      const owner = host.endsWith(".github.io") ? host.replace(".github.io", "") : "";
+      const repo = pathParts.length > 0 ? pathParts[0] : "";
+
+      const downloadBtn = document.getElementById("downloadApkBtn");
+      const releasesBtn = document.getElementById("releasesBtn");
+      if (owner && repo) {
+        const base = "https://github.com/" + owner + "/" + repo;
+        downloadBtn.href = base + "/releases/latest/download/NEGM-AI-STUDIO-debug.apk";
+        releasesBtn.href = base + "/releases";
+      }
+
+      let isArabic = true;
+      const toggle = document.getElementById("langToggle");
+      const copy = {
+        ar: {
+          dir: "rtl",
+          lang: "ar",
+          btn: "English",
+          pill: "نسخة Android APK جاهزة • GitHub Actions CI",
+          title: "أبدع بلا حدود مع NEGM AI STUDIO",
+          sub: "منصة إنتاج فيديوهات الذكاء الاصطناعي، استوديو Pencil Anime Sketch لتحويل الصور واللقطات إلى رسومات أنيمي متحركة، توليد السيناريوهات والصوت، والمزامنة السحابية عبر Firebase.",
+          dl: "⬇️ تحميل أحدث نسخة Android APK",
+          rel: "📦 كل الإصدارات على GitHub Releases",
+          f1t: "🎨 Pencil Anime Studio",
+          f1d: "فلاتر Graphite Pencil وManga Ink وCharcoal وCrosshatch وBlueprint بالتحكم الدقيق في الحدة والتباين والملمس.",
+          f2t: "🎬 محرك الفيديو الحقيقي MP4",
+          f2d: "توليد وتحريك المشاهد فعلياً إلى ملفات MP4 H.264/AAC مع مسارات صوتية وموسيقى متزامنة.",
+          f3t: "☁️ Firebase Cloud & Auth",
+          f3d: "تسجيل دخول وإنشاء حساب منشئ، إعجابات وتعليقات فورية، وحفظ فلاتر الرسم والمشاريع سحابياً.",
+          f4t: "🌐 عربي RTL / English LTR",
+          f4d: "تصميم Dark Premium متجاوب للهواتف والأجهزة اللوحية بدعم كامل للغتين العربية والإنجليزية."
+        },
+        en: {
+          dir: "ltr",
+          lang: "en",
+          btn: "العربية",
+          pill: "Android APK Ready • GitHub Actions CI",
+          title: "Create Beyond Imagination with NEGM AI STUDIO",
+          sub: "Complete Android AI video studio featuring the Pencil Anime Studio filter engine, animated MP4 H.264 rendering, AI script & storyboard generation, and Firebase cloud sync.",
+          dl: "⬇️ Download Latest Android APK",
+          rel: "📦 Browse GitHub Releases",
+          f1t: "🎨 Pencil Anime Studio",
+          f1d: "Real-time Graphite Pencil, Manga Ink, Charcoal Noir, Crosshatch, and Blueprint filters with stroke & texture controls.",
+          f2t: "🎬 Real MP4 Video Engine",
+          f2d: "Hardware-accelerated animated MP4 H.264/AAC synthesis with custom WAV narration & ambient scoring.",
+          f3t: "☁️ Firebase Cloud & Auth",
+          f3d: "Google Sign-In creator onboarding, real-time Firestore likes, live comments, and cloud-synced sketch presets.",
+          f4t: "🌐 Arabic RTL / English LTR",
+          f4d: "Adaptive Dark Premium Jetpack Compose interface built for phones and tablets in Arabic & English."
+        }
+      };
+
+      toggle.addEventListener("click", function () {
+        isArabic = !isArabic;
+        const c = isArabic ? copy.ar : copy.en;
+        document.documentElement.dir = c.dir;
+        document.documentElement.lang = c.lang;
+        toggle.textContent = c.btn;
+        document.getElementById("statusPill").textContent = c.pill;
+        document.getElementById("heroTitle").textContent = c.title;
+        document.getElementById("heroSub").textContent = c.sub;
+        downloadBtn.textContent = c.dl;
+        releasesBtn.textContent = c.rel;
+        document.getElementById("f1Title").textContent = c.f1t;
+        document.getElementById("f1Desc").textContent = c.f1d;
+        document.getElementById("f2Title").textContent = c.f2t;
+        document.getElementById("f2Desc").textContent = c.f2d;
+        document.getElementById("f3Title").textContent = c.f3t;
+        document.getElementById("f3Desc").textContent = c.f3d;
+        document.getElementById("f4Title").textContent = c.f4t;
+        document.getElementById("f4Desc").textContent = c.f4d;
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -101,6 +101,7 @@ data class PublicVideoDoc(
     val viewsCount: Long = 0L,
     val downloadsCount: Long = 0L,
     val sharesCount: Long = 0L,
+    val likesCount: Long = 0L,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 ) {
@@ -120,9 +121,54 @@ data class PublicVideoDoc(
         "viewsCount" to viewsCount.coerceAtLeast(0L),
         "downloadsCount" to downloadsCount.coerceAtLeast(0L),
         "sharesCount" to sharesCount.coerceAtLeast(0L),
+        "likesCount" to likesCount.coerceAtLeast(0L),
         "createdAt" to FieldValue.serverTimestamp(),
         "updatedAt" to FieldValue.serverTimestamp(),
     ).filterValues { it != null }.mapValues { it.value!! }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class VideoCommentDoc(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val authorName: String = "",
+    val text: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+) {
+    fun toCreateMap(): Map<String, Any> = mapOf(
+        "userId" to userId,
+        "authorName" to authorName.take(80).ifBlank { "NEGM Creator" },
+        "text" to text.take(600).ifBlank { "Nice video!" },
+        "createdAt" to FieldValue.serverTimestamp(),
+    )
+}
+
+@Keep
+@IgnoreExtraProperties
+data class SketchPresetDoc(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val name: String = "",
+    val preset: String = SketchFilterPreset.GRAPHITE_PENCIL.name,
+    val lineStrength: Double = 1.15,
+    val contrast: Double = 1.2,
+    val textureIntensity: Double = 0.45,
+    val invertInk: Boolean = false,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+) {
+    fun toCreateMap(): Map<String, Any> = mapOf(
+        "userId" to userId,
+        "name" to name.take(60).ifBlank { "Custom Sketch" },
+        "preset" to (SketchFilterPreset.entries.firstOrNull { it.name == preset } ?: SketchFilterPreset.GRAPHITE_PENCIL).name,
+        "lineStrength" to lineStrength.coerceIn(0.3, 2.2),
+        "contrast" to contrast.coerceIn(0.5, 2.4),
+        "textureIntensity" to textureIntensity.coerceIn(0.0, 1.0),
+        "invertInk" to invertInk,
+        "createdAt" to FieldValue.serverTimestamp(),
+        "updatedAt" to FieldValue.serverTimestamp(),
+    )
 }
 
 @Keep

@@ -196,3 +196,82 @@ test("Admin privileges require verified email or admins doc (blocks email spoofi
   await assertFails(spoofedAdminDb.collection("admin_logs").get());
   await assertSucceeds(verifiedAdminDb.collection("admin_logs").get());
 });
+
+test("Users can save cloud Pencil Sketch presets and interact with likes & comments safely", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const past = new Date(Date.now() - 5000);
+
+  // Alice saves her custom sketch preset
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("sketch_presets").doc("sp_01").set({
+      userId: ALICE_UID,
+      name: "Manga Ink Pro",
+      preset: "MANGA_INK",
+      lineStrength: 1.4,
+      contrast: 1.3,
+      textureIntensity: 0.4,
+      invertInk: false,
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+
+  // Bob cannot read or write Alice's sketch presets
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("sketch_presets").get());
+
+  // Public video setup with likesCount
+  await assertSucceeds(
+    aliceDb.collection("public_videos").doc("negm-sketch-99").set({
+      ownerId: ALICE_UID,
+      creatorName: "Alice",
+      slug: "negm-sketch-99",
+      title: "Pencil Anime Reel",
+      description: "Sketch reel",
+      category: "Anime",
+      style: "PENCIL_ANIME",
+      privacy: "PUBLIC",
+      aspectRatio: "RATIO_16_9",
+      quality: "HD_720P",
+      durationSec: 60,
+      viewsCount: 0,
+      downloadsCount: 0,
+      sharesCount: 0,
+      likesCount: 0,
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+
+  // Bob likes video & writes comment
+  await assertSucceeds(
+    bobDb.collection("public_videos").doc("negm-sketch-99").collection("likes").doc(BOB_UID).set({
+      userId: BOB_UID,
+      createdAt: past,
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("public_videos").doc("negm-sketch-99").update({
+      likesCount: 1,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("public_videos").doc("negm-sketch-99").collection("comments").doc("c_01").set({
+      userId: BOB_UID,
+      authorName: "Bob",
+      text: "Amazing pencil shading!",
+      createdAt: past,
+    })
+  );
+  // Bob cannot impersonate Alice in comments
+  await assertFails(
+    bobDb.collection("public_videos").doc("negm-sketch-99").collection("comments").doc("c_02").set({
+      userId: ALICE_UID,
+      authorName: "Alice",
+      text: "Impersonated",
+      createdAt: past,
+    })
+  );
+});
+

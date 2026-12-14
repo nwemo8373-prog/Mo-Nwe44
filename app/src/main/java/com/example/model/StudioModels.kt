@@ -191,3 +191,56 @@ data class AiEngineInfo(
     val statusNoteAr: String,
     val statusNoteEn: String,
 )
+
+enum class SketchFilterPreset(
+    val titleAr: String,
+    val titleEn: String,
+    val descAr: String,
+    val descEn: String,
+) {
+    ORIGINAL(
+        titleAr = "الأصلية",
+        titleEn = "Original",
+        descAr = "الصورة الخام بدون فلاتر رسم",
+        descEn = "Unfiltered source imagery",
+    ),
+    GRAPHITE_PENCIL(
+        titleAr = "قلم رصاص كربوني",
+        titleEn = "Graphite Pencil",
+        descAr = "خطوط جرافيت ناعمة وتظليل ورق رسم كلاسيكي",
+        descEn = "Classic B&W anime graphite pencil on textured paper",
+    ),
+    MANGA_INK(
+        titleAr = "حبر مانجا حاد",
+        titleEn = "Manga Ink Line Art",
+        descAr = "حواف حبر داكنة عالية التباين مع تنقيط مانجا",
+        descEn = "Sharp black ink edges with subtle manga screentone",
+    ),
+    CHARCOAL_NOIR(
+        titleAr = "فحم درامي عميق",
+        titleEn = "Charcoal Noir",
+        descAr = "ظلال فحمية سينمائية عميقة وإضاءة متباينة",
+        descEn = "Dramatic deep charcoal shadows and soft highlights",
+    ),
+    CROSSHATCH_SKETCH(
+        titleAr = "تهشير يدوي متقاطع",
+        titleEn = "Cross-Hatch Sketch",
+        descAr = "تظليل خطوط متقاطعة يحاكي الرسم اليدوي بالحبر",
+        descEn = "Hand-drawn diagonal cross-hatching driven by shading",
+    ),
+    CYAN_BLUEPRINT(
+        titleAr = "مخطط أنيمي أزرق",
+        titleEn = "Cyber Ink Blueprint",
+        descAr = "خطوط حبر أزرق كهربائي على خلفية استوديو داكنة",
+        descEn = "Electric-cyan anime line art on deep obsidian paper",
+    ),
+}
+
+data class PencilStudioConfig(
+    val preset: SketchFilterPreset = SketchFilterPreset.GRAPHITE_PENCIL,
+    val lineStrength: Float = 1.15f,
+    val contrast: Float = 1.2f,
+    val textureIntensity: Float = 0.45f,
+    val invertInk: Boolean = false,
+)
+

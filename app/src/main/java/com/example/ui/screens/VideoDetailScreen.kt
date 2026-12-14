@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
@@ -296,6 +297,28 @@ fun VideoDetailScreen(
                 ) {
                     OutlinedButton(
                         onClick = {
+                            viewModel.toggleVideoLike(slug) { res ->
+                                res.onSuccess { liked ->
+                                    actionFeedback = if (liked) {
+                                        if (isArabic) "تم الإعجاب وحفظه في Firebase" else "Liked & synced to Firebase!"
+                                    } else {
+                                        if (isArabic) "تم إلغاء الإعجاب" else "Like removed"
+                                    }
+                                }.onFailure { err ->
+                                    actionFeedback = err.localizedMessage
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("video_like_btn"),
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp), tint = NegmElectricBlue)
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (isArabic) "إعجاب" else "Like")
+                    }
+                    OutlinedButton(
+                        onClick = {
                             val link = viewModel.copyVideoLink(context, slug)
                             actionFeedback = if (isArabic) "تم نسخ الرابط: $link" else "Copied: $link"
                         },
@@ -305,7 +328,7 @@ fun VideoDetailScreen(
                     ) {
                         Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(if (isArabic) "نسخ الرابط" else "Copy Link")
+                        Text(if (isArabic) "نسخ" else "Copy")
                     }
                     if (demo != null) {
                         OutlinedButton(
@@ -336,6 +359,59 @@ fun VideoDetailScreen(
                 if (!actionFeedback.isNullOrBlank()) {
                     Spacer(Modifier.height(8.dp))
                     Text(text = actionFeedback!!, style = MaterialTheme.typography.bodyMedium, color = NegmEmerald)
+                }
+            }
+        }
+
+        // Firebase Real-Time Comments
+        item {
+            val comments by remember(slug) { viewModel.observeCommentsForVideo(slug) }
+                .collectAsStateWithLifecycle(initialValue = emptyList())
+            var commentDraft by remember { mutableStateOf("") }
+
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = if (isArabic) "التعليقات المباشرة (Firebase • ${comments.size})"
+                    else "Live Community Comments (Firebase • ${comments.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = commentDraft,
+                        onValueChange = { commentDraft = it },
+                        label = { Text(if (isArabic) "أضف تعليقاً..." else "Write a comment...") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("video_comment_input"),
+                    )
+                    Button(
+                        onClick = {
+                            val txt = commentDraft
+                            commentDraft = ""
+                            viewModel.postVideoComment(slug, txt) { res ->
+                                res.onFailure { err -> actionFeedback = err.localizedMessage }
+                            }
+                        },
+                        enabled = commentDraft.isNotBlank(),
+                        modifier = Modifier.testTag("video_comment_send_btn"),
+                    ) {
+                        Text(if (isArabic) "إرسال" else "Post")
+                    }
+                }
+                if (comments.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    comments.take(8).forEach { c ->
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            Text(c.authorName, style = MaterialTheme.typography.labelLarge, color = NegmElectricBlue)
+                            Text(c.text, style = MaterialTheme.typography.bodyMedium, color = NegmTextSecondary)
+                        }
+                    }
                 }
             }
         }

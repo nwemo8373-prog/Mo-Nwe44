@@ -9,26 +9,36 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OfflineBolt
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +57,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.credentials.ClearCredentialStateRequest
@@ -56,6 +67,7 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.example.R
 import com.example.core.FirebaseRuntime
+import com.example.data.remote.FirestoreRepository
 import com.example.ui.components.GlassCard
 import com.example.ui.components.NegmBrandLogo
 import com.example.ui.components.StatusPill
@@ -204,6 +216,9 @@ fun AuthScreen(
     val credentialManager = remember(context) { CredentialManager.create(context) }
     val isFirebaseReady = remember(context) { FirebaseRuntime.isFirebaseReady(context) }
 
+    var isSignUpMode by remember { mutableStateOf(false) }
+    var fullName by remember { mutableStateOf("") }
+    var bio by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
@@ -246,7 +261,7 @@ fun AuthScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -263,24 +278,24 @@ fun AuthScreen(
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
-            NegmBrandLogo(size = 64.dp, showWordmark = false)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
+            NegmBrandLogo(size = 58.dp, showWordmark = false)
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = "NEGM AI STUDIO",
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = if (isArabic) "أبدع بلا حدود • منصة صناعة الفيديو بالذكاء الاصطناعي"
-                else "Create Beyond Imagination • AI Video & Pencil Anime Studio",
-                style = MaterialTheme.typography.bodyLarge,
+                text = if (isArabic) "أبدع بلا حدود • حسابك السحابي ومزامنة Firebase"
+                else "Create Beyond Imagination • Cloud Sync & Creator Account",
+                style = MaterialTheme.typography.bodyMedium,
                 color = NegmElectricBlue,
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(18.dp))
 
             GlassCard(
                 modifier = Modifier
@@ -289,107 +304,224 @@ fun AuthScreen(
             ) {
                 StatusPill(
                     text = if (isFirebaseReady) {
-                        if (isArabic) "Firebase متصل • Google Sign-In جاهز" else "Firebase Ready • Google Sign-In"
+                        if (isArabic) "Firebase سحابي متصل • Auth + Firestore + AI" else "Firebase Connected • Auth + Firestore + AI"
                     } else {
                         if (isArabic) "وضع البناء المستقل (بدون google-services.json)" else "Standalone Build (No google-services.json)"
                     },
                     color = if (isFirebaseReady) NegmEmerald else NegmAmber,
                 )
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
 
-                Text(
-                    text = if (isArabic) "تسجيل الدخول والمزامنة السحابية" else "Creator Sign-In & Cloud Sync",
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = if (isArabic) {
-                        "سجّل الدخول بحساب Google لحفظ مشاريعك ومشاركة الفيديوهات العامة، أو استخدم استوديو الجهاز المحلي عند البناء بدون Firebase."
-                    } else {
-                        "Sign in with Google to sync projects, publish public videos, and run Gemini AI Logic, or launch Local Studio when running offline."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = NegmTextSecondary,
-                )
-
-                Spacer(Modifier.height(20.dp))
-
-                if (isFirebaseReady) {
-                    Button(
+                // Sign In / Create Account Mode Switcher
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = !isSignUpMode,
                         onClick = {
+                            isSignUpMode = false
                             errorMsg = null
-                            isLoading = true
-                            onGoogleSignInClicked(
-                                context = context,
-                                credentialManager = credentialManager,
-                                onAuthSuccess = {
-                                    isLoading = false
-                                    onAuthSuccess()
-                                },
-                                onAuthError = { msg ->
-                                    isLoading = false
-                                    errorMsg = msg
-                                },
-                                scope = scope,
-                                onAuthCancelled = { isLoading = false },
-                            )
                         },
-                        enabled = !isLoading,
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text(if (isArabic) "تسجيل الدخول" else "Sign In") },
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("google_sign_in_button"),
-                        colors = ButtonDefaults.buttonColors(containerColor = NegmViolet),
-                    ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                color = Color.White,
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Icon(Icons.Default.AccountCircle, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
-                            Text(if (isArabic) "تسجيل الدخول عبر Google" else "Sign in with Google")
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
+                            .weight(1f)
+                            .testTag("auth_tab_signin"),
+                    )
+                    FilterChip(
+                        selected = isSignUpMode,
+                        onClick = {
+                            isSignUpMode = true
+                            errorMsg = null
+                        },
+                        leadingIcon = { Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text(if (isArabic) "إنشاء حساب" else "Create Account") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("auth_tab_signup"),
+                    )
                 }
 
-                if (!isFirebaseReady) {
-                    OutlinedButton(
-                        onClick = onEnterLocalStudio,
+                Spacer(Modifier.height(12.dp))
+
+                if (isSignUpMode) {
+                    Text(
+                        text = if (isArabic) {
+                            "أنشئ حساب المنشئ الخاص بك وخصّص اسم قناتك ونبذتك ليتم حفظها في Firebase Firestore عند الربط بحساب Google."
+                        } else {
+                            "Set up your NEGM Creator Name and Bio before completing instant registration with Google Sign-In."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NegmTextSecondary,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = fullName,
+                        onValueChange = { fullName = it },
+                        label = { Text(if (isArabic) "اسم المنشئ / القناة" else "Creator Display Name") },
+                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                        singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("local_studio_button"),
-                    ) {
-                        Icon(Icons.Default.OfflineBolt, contentDescription = null, tint = NegmElectricBlue)
+                            .testTag("auth_name_input"),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = bio,
+                        onValueChange = { bio = it },
+                        label = { Text(if (isArabic) "نبذة عن أعمالك (اختياري)" else "Creator Bio (Optional)") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("auth_bio_input"),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                } else {
+                    Text(
+                        text = if (isArabic) {
+                            "سجّل الدخول بحسابك السحابي لمزامنة مشاريعك، الفيديوهات المنشورة، الإعجابات، التعليقات، وفلاتر الأنيمي المحفوظة."
+                        } else {
+                            "Sign in with Google to sync projects, public studio videos, likes, live comments, and custom Pencil Anime presets."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NegmTextSecondary,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+
+                // Google Sign-In / Sign-Up Primary Button via CredentialManager (GetSignInWithGoogleOption)
+                Button(
+                    onClick = {
+                        errorMsg = null
+                        if (isSignUpMode && fullName.isNotBlank() && fullName.trim().length < 2) {
+                            errorMsg = if (isArabic) "أدخل اسم منشئ لا يقل عن حرفين" else "Enter at least 2 characters for Creator Name"
+                            return@Button
+                        }
+                        isLoading = true
+                        onGoogleSignInClicked(
+                            context = context,
+                            credentialManager = credentialManager,
+                            onAuthSuccess = {
+                                scope.launch {
+                                    if (isSignUpMode) {
+                                        val repo = FirestoreRepository(context)
+                                        val cleanName = fullName.trim().ifBlank {
+                                            FirebaseRuntime.getAuthOrNull(context)?.currentUser?.displayName ?: "NEGM Creator"
+                                        }
+                                        repo.ensureUserAndCreatorProfile(
+                                            displayName = cleanName,
+                                            preferredLanguage = if (isArabic) "ar" else "en",
+                                        )
+                                        if (fullName.isNotBlank() || bio.isNotBlank()) {
+                                            repo.updateCreatorBio(cleanName, bio.trim())
+                                        }
+                                    }
+                                    isLoading = false
+                                    onAuthSuccess()
+                                }
+                            },
+                            onAuthError = { msg ->
+                                isLoading = false
+                                errorMsg = msg
+                            },
+                            scope = scope,
+                            onAuthCancelled = {
+                                isLoading = false
+                                errorMsg = if (isArabic) {
+                                    "تم إلغاء نافذة تسجيل الدخول عبر Google. حاول مرة أخرى."
+                                } else {
+                                    "Google Sign-In was cancelled. Tap again to continue."
+                                }
+                            },
+                        )
+                    },
+                    enabled = !isLoading,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("google_sign_in_button"),
+                    colors = ButtonDefaults.buttonColors(containerColor = if (isSignUpMode) NegmElectricBlue else NegmViolet),
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = if (isSignUpMode) Icons.Default.PersonAdd else Icons.Default.AccountCircle,
+                            contentDescription = null,
+                            tint = if (isSignUpMode) Color(0xFF04101A) else Color.White,
+                        )
                         Spacer(Modifier.size(8.dp))
                         Text(
-                            text = if (isArabic) "تشغيل الاستوديو المحلي (بدون Firebase)" else "Launch Local Studio Mode",
-                            color = NegmElectricBlue,
+                            text = if (isSignUpMode) {
+                                if (isArabic) "إنشاء حساب منشئ عبر Google" else "Create Account with Google"
+                            } else {
+                                if (isArabic) "تسجيل الدخول عبر Google" else "Sign in with Google"
+                            },
+                            color = if (isSignUpMode) Color(0xFF04101A) else Color.White,
                         )
                     }
-                } else {
-                    TextButton(
-                        onClick = onEnterLocalStudio,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("preview_local_studio_button"),
-                    ) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = NegmTextSecondary)
-                        Spacer(Modifier.size(6.dp))
-                        Text(
-                            text = if (isArabic) "تجربة الاستوديو محلياً دون مزامنة" else "Use Local On-Device Mode",
-                            color = NegmTextSecondary,
-                        )
-                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HorizontalDivider(modifier = Modifier.weight(1f))
+                    Text(
+                        text = if (isArabic) "  أو الاستوديو السريع  " else "  OR QUICK ACCESS  ",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NegmTextSecondary,
+                    )
+                    HorizontalDivider(modifier = Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(12.dp))
+
+                OutlinedButton(
+                    onClick = onEnterLocalStudio,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("local_studio_button"),
+                ) {
+                    Icon(
+                        imageVector = if (isFirebaseReady) Icons.Default.AutoAwesome else Icons.Default.OfflineBolt,
+                        contentDescription = null,
+                        tint = NegmTextSecondary,
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        text = if (isArabic) "الدخول كزائر (الاستوديو المحلي)" else "Continue as Guest (Local Studio)",
+                        color = NegmTextSecondary,
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Default.CloudDone, contentDescription = null, tint = NegmEmerald, modifier = Modifier.size(16.dp))
+                    Text(
+                        text = if (isArabic) {
+                            "تسجيل Google يحفظ مشاريعك وإعجاباتك وتعليقاتك وإعدادات القلم الرصاص في Firestore."
+                        } else {
+                            "Google Sign-In unlocks real-time Firestore cloud sync, likes, comments & sketch presets."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NegmTextSecondary,
+                    )
                 }
 
                 if (!errorMsg.isNullOrBlank()) {
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         text = errorMsg!!,
                         style = MaterialTheme.typography.bodyMedium,

@@ -382,6 +382,21 @@ fun StudioScreen(
                                     .clip(RoundedCornerShape(14.dp)),
                                 contentScale = ContentScale.Crop,
                             )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = if (isArabic) "تطبيق فلتر Pencil Anime الفوري على الصورة:" else "Apply Quick Pencil Sketch Filter:",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = NegmElectricBlue,
+                            )
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                com.example.model.SketchFilterPreset.entries.forEach { preset ->
+                                    FilterChip(
+                                        selected = false,
+                                        onClick = { viewModel.applyQuickSketchPresetToStoryboardArt(preset) },
+                                        label = { Text(if (isArabic) preset.titleAr else preset.titleEn) },
+                                    )
+                                }
+                            }
                         }
                         is StoryboardArtUiState.Error -> {
                             Spacer(Modifier.height(8.dp))

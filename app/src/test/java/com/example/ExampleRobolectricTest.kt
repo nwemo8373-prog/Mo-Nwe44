@@ -1,25 +1,34 @@
 package com.example
 
+import android.app.Application
 import android.content.Context
+import android.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.example.core.FirebaseRuntime
 import com.example.data.local.StudioJsonCodec
 import com.example.engine.AiAudioEngine
 import com.example.engine.OfflineScriptDirector
+import com.example.engine.PencilSketchFilterEngine
 import com.example.engine.VideoRendererEngine
 import com.example.model.AspectRatioOption
 import com.example.model.AudioConfig
 import com.example.model.BgMusicMood
+import com.example.model.PencilStudioConfig
+import com.example.model.SketchFilterPreset
 import com.example.model.VideoQuality
 import com.example.model.VideoStyle
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.PencilAnimeStudioScreen
 import com.example.ui.theme.NegmAiStudioTheme
+import com.example.viewmodel.StudioViewModel
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -157,6 +166,50 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `pencil sketch filter engine transforms source frames across presets`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val renderer = VideoRendererEngine(context)
+        val engine = PencilSketchFilterEngine(context)
+        val script = OfflineScriptDirector.synthesize("Cyber Samurai", VideoStyle.CINEMATIC_ANIME, isArabic = false)
+        val source = renderer.renderPreviewBitmap(
+            style = VideoStyle.CINEMATIC_ANIME,
+            scene = script.scenes.first(),
+            frameIdx = 5,
+            sceneProgress = 0.35f,
+            title = "Samurai",
+            width = 240,
+            height = 135,
+        )
+
+        val graphite = engine.applyFilter(source, PencilStudioConfig(preset = SketchFilterPreset.GRAPHITE_PENCIL))
+        val manga = engine.applyFilter(source, PencilStudioConfig(preset = SketchFilterPreset.MANGA_INK, lineStrength = 1.4f))
+        val blueprint = engine.applyFilter(source, PencilStudioConfig(preset = SketchFilterPreset.CYAN_BLUEPRINT))
+
+        assertEquals(240, graphite.width)
+        assertEquals(135, graphite.height)
+        assertEquals(240, manga.width)
+        assertEquals(240, blueprint.width)
+
+        var graphiteChanged = 0
+        var blueprintBlueDominant = 0
+        for (x in 0 until 240 step 6) {
+            for (y in 0 until 135 step 6) {
+                if (source.getPixel(x, y) != graphite.getPixel(x, y)) graphiteChanged++
+                val bp = blueprint.getPixel(x, y)
+                if (Color.blue(bp) >= Color.red(bp)) blueprintBlueDominant++
+            }
+        }
+        assertTrue("Graphite filter should transform source pixels", graphiteChanged > 20)
+        assertTrue("Blueprint filter should keep blue channel dominant", blueprintBlueDominant > 50)
+
+        source.recycle()
+        graphite.recycle()
+        manga.recycle()
+        blueprint.recycle()
+    }
+
+    @Test
     fun `dashboard screen renders core studio actions and stats`() {
         composeTestRule.setContent {
             NegmAiStudioTheme {
@@ -186,7 +239,31 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `auth screen renders without crashing`() {
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `pencil anime studio screen renders filter presets and comparison controls`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = StudioViewModel(app)
+        composeTestRule.setContent {
+            NegmAiStudioTheme {
+                PencilAnimeStudioScreen(
+                    viewModel = vm,
+                    isArabic = false,
+                    onAppliedToVideo = {},
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("pencil_studio_list").performScrollToNode(hasTestTag("pencil_compare_btn"))
+        composeTestRule.onNodeWithTag("pencil_compare_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pencil_studio_list").performScrollToNode(hasTestTag("pencil_generate_ai_btn"))
+        composeTestRule.onNodeWithTag("pencil_generate_ai_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pencil_studio_list").performScrollToNode(hasTestTag("sketch_preset_GRAPHITE_PENCIL"))
+        composeTestRule.onNodeWithTag("sketch_preset_GRAPHITE_PENCIL").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("sketch_preset_MANGA_INK").assertIsDisplayed()
+    }
+
+    @Test
+    fun `auth screen supports sign in and create account tabs with google credential sign in`() {
         composeTestRule.setContent {
             NegmAiStudioTheme {
                 AuthScreen(
@@ -199,5 +276,13 @@ class ExampleRobolectricTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("auth_lang_toggle").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("auth_tab_signin").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("auth_tab_signup").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("google_sign_in_button").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("auth_tab_signup").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("auth_name_input").assertExists()
+        composeTestRule.onNodeWithTag("auth_bio_input").assertExists()
     }
 }

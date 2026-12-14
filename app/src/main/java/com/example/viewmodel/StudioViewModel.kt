@@ -26,6 +26,7 @@ import com.example.engine.AiEngineManager
 import com.example.engine.AiScriptEngine
 import com.example.engine.DemoLibraryCatalog
 import com.example.engine.OfflineScriptDirector
+import com.example.engine.PencilSketchFilterEngine
 import com.example.engine.RenderConfig
 import com.example.engine.VideoRendererEngine
 import com.example.model.AiEngineInfo
@@ -34,13 +35,17 @@ import com.example.model.AudioConfig
 import com.example.model.CreatorProfileDoc
 import com.example.model.DemoVideoSpec
 import com.example.model.GeneratedScript
+import com.example.model.PencilStudioConfig
 import com.example.model.PrivacyLevel
 import com.example.model.ProjectStatus
 import com.example.model.PublicVideoDoc
 import com.example.model.RenderState
 import com.example.model.RenderStatus
 import com.example.model.ScriptScene
+import com.example.model.SketchFilterPreset
+import com.example.model.SketchPresetDoc
 import com.example.model.TransitionType
+import com.example.model.VideoCommentDoc
 import com.example.model.VideoProjectDoc
 import com.example.model.VideoQuality
 import com.example.model.VideoStyle
@@ -88,6 +93,17 @@ data class StudioWorkspaceState(
     val statusBanner: String? = null,
 )
 
+data class PencilStudioState(
+    val prompt: String = "",
+    val sourceBitmap: Bitmap? = null,
+    val filteredBitmap: Bitmap? = null,
+    val config: PencilStudioConfig = PencilStudioConfig(),
+    val isProcessing: Boolean = false,
+    val isGeneratingAiArt: Boolean = false,
+    val savedSketchPath: String? = null,
+    val statusMessage: String? = null,
+)
+
 class StudioViewModel @JvmOverloads constructor(
     application: Application,
     private val currentUserId: String = "local_creator",
@@ -100,6 +116,7 @@ class StudioViewModel @JvmOverloads constructor(
     private val scriptEngine = AiScriptEngine(application)
     val audioEngine = AiAudioEngine(application)
     val videoRenderer = VideoRendererEngine(application)
+    val pencilFilterEngine = PencilSketchFilterEngine(application)
 
     val settings: StateFlow<UserSettings> = settingsRepo.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UserSettings())
@@ -131,8 +148,18 @@ class StudioViewModel @JvmOverloads constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
+    val cloudSketchPresets: StateFlow<List<SketchPresetDoc>> = firestoreRepo.observeSketchPresets(currentUserId)
+        .catch { error ->
+            if (error is CancellationException) throw error
+            emit(emptyList())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
     private val _workspace = MutableStateFlow(StudioWorkspaceState())
     val workspace: StateFlow<StudioWorkspaceState> = _workspace.asStateFlow()
+
+    private val _pencilStudio = MutableStateFlow(PencilStudioState())
+    val pencilStudio: StateFlow<PencilStudioState> = _pencilStudio.asStateFlow()
 
     private val _scriptState = MutableStateFlow<AiScriptUiState>(AiScriptUiState.Idle)
     val scriptState: StateFlow<AiScriptUiState> = _scriptState.asStateFlow()
@@ -150,6 +177,7 @@ class StudioViewModel @JvmOverloads constructor(
     val engines: StateFlow<List<AiEngineInfo>> = _engines.asStateFlow()
 
     private var batchJob: Job? = null
+    private var filterJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -338,12 +366,226 @@ class StudioViewModel @JvmOverloads constructor(
             val res = scriptEngine.generateStoryboardImage(prompt, ws.selectedStyle, ws.aspectRatio)
             res.onSuccess { bmp ->
                 _artState.value = StoryboardArtUiState.Ready(bmp)
+                _pencilStudio.update { it.copy(sourceBitmap = bmp, prompt = prompt) }
+                applyPencilFilterNow(bmp, _pencilStudio.value.config)
                 logEvent("INFO", "NanoBanana", "Generated storyboard frame for scene ${scene.sceneNumber}")
             }.onFailure { err ->
                 val msg = err.localizedMessage ?: "Image generation failed"
                 _artState.value = StoryboardArtUiState.Error(msg)
                 logEvent("ERROR", "NanoBanana", msg)
             }
+        }
+    }
+
+    fun applyQuickSketchPresetToStoryboardArt(preset: SketchFilterPreset) {
+        val current = (_artState.value as? StoryboardArtUiState.Ready)?.bitmap ?: return
+        val source = _pencilStudio.value.sourceBitmap ?: current
+        _pencilStudio.update { it.copy(sourceBitmap = source, config = it.config.copy(preset = preset)) }
+        viewModelScope.launch {
+            val filtered = pencilFilterEngine.applyFilter(source, _pencilStudio.value.config)
+            _artState.value = StoryboardArtUiState.Ready(filtered)
+            _pencilStudio.update { it.copy(filteredBitmap = filtered) }
+            val saved = pencilFilterEngine.saveSketchToInternalFile(filtered, "storyboard_${preset.name.lowercase()}")
+            setPickedImageUri(saved.absolutePath)
+        }
+    }
+
+    fun setPencilPrompt(text: String) {
+        _pencilStudio.update { it.copy(prompt = text) }
+    }
+
+    fun setPencilFilterConfig(config: PencilStudioConfig) {
+        _pencilStudio.update { it.copy(config = config, statusMessage = null) }
+        val src = _pencilStudio.value.sourceBitmap ?: return
+        applyPencilFilterNow(src, config)
+    }
+
+    fun loadPencilSourceFromUri(uri: String) {
+        viewModelScope.launch {
+            _pencilStudio.update { it.copy(isProcessing = true, statusMessage = null) }
+            val bmp = pencilFilterEngine.loadBitmapFromUriOrPath(uri)
+            if (bmp != null) {
+                _pencilStudio.update { it.copy(sourceBitmap = bmp) }
+                applyPencilFilterNow(bmp, _pencilStudio.value.config)
+            } else {
+                _pencilStudio.update {
+                    it.copy(
+                        isProcessing = false,
+                        statusMessage = if (settings.value.isArabic) "تعذر قراءة الصورة المختارة" else "Could not decode selected image",
+                    )
+                }
+            }
+        }
+    }
+
+    fun renderProceduralSourceForPencilStudio() {
+        val ws = _workspace.value
+        val activeScene = ws.script?.scenes?.getOrNull(ws.selectedSceneIndex) ?: OfflineScriptDirector.synthesize(
+            idea = _pencilStudio.value.prompt.ifBlank { "Cinematic anime hero in dramatic lighting" },
+            style = VideoStyle.CINEMATIC_ANIME,
+            isArabic = settings.value.isArabic,
+        ).scenes.first()
+        val bmp = videoRenderer.renderPreviewBitmap(
+            style = VideoStyle.CINEMATIC_ANIME,
+            scene = activeScene,
+            frameIdx = (System.currentTimeMillis() % 120).toInt(),
+            sceneProgress = 0.45f,
+            title = activeScene.title,
+            width = 720,
+            height = 405,
+        )
+        _pencilStudio.update { it.copy(sourceBitmap = bmp, statusMessage = null) }
+        applyPencilFilterNow(bmp, _pencilStudio.value.config)
+    }
+
+    fun generateAiImageForPencilStudio(prompt: String) {
+        val cleanPrompt = prompt.trim().ifBlank {
+            "Anime protagonist standing on a rainy futuristic rooftop, dramatic rim light"
+        }
+        viewModelScope.launch {
+            _pencilStudio.update { it.copy(isGeneratingAiArt = true, statusMessage = null) }
+            val res = scriptEngine.generateStoryboardImage(
+                scenePrompt = cleanPrompt,
+                style = VideoStyle.CINEMATIC_ANIME,
+                aspectRatio = _workspace.value.aspectRatio,
+            )
+            res.onSuccess { bmp ->
+                _pencilStudio.update { it.copy(isGeneratingAiArt = false, sourceBitmap = bmp) }
+                applyPencilFilterNow(bmp, _pencilStudio.value.config)
+                logEvent("INFO", "PencilAnimeStudio", "Generated AI base frame & applied sketch filter")
+            }.onFailure { err ->
+                // Fallback to procedural cinema scene so user still gets immediate filtered sketch art even offline/without Blaze
+                val scene = OfflineScriptDirector.synthesize(cleanPrompt, VideoStyle.CINEMATIC_ANIME, settings.value.isArabic).scenes.first()
+                val fallbackBmp = videoRenderer.renderPreviewBitmap(
+                    style = VideoStyle.CINEMATIC_ANIME,
+                    scene = scene,
+                    frameIdx = 24,
+                    sceneProgress = 0.5f,
+                    title = cleanPrompt.take(28),
+                    width = 720,
+                    height = 405,
+                )
+                _pencilStudio.update {
+                    it.copy(
+                        isGeneratingAiArt = false,
+                        sourceBitmap = fallbackBmp,
+                        statusMessage = if (settings.value.isArabic) {
+                            "تعذر اتصال Nano Banana (${err.localizedMessage}); تم توليد إطار أنيمي محلي وتطبيق الفلتر عليه"
+                        } else {
+                            "Cloud art unavailable (${err.localizedMessage}); generated local anime frame with sketch filter"
+                        },
+                    )
+                }
+                applyPencilFilterNow(fallbackBmp, _pencilStudio.value.config)
+            }
+        }
+    }
+
+    private fun applyPencilFilterNow(source: Bitmap, config: PencilStudioConfig) {
+        filterJob?.cancel()
+        filterJob = viewModelScope.launch {
+            _pencilStudio.update { it.copy(isProcessing = true) }
+            val result = pencilFilterEngine.applyFilter(source, config)
+            _pencilStudio.update { it.copy(filteredBitmap = result, isProcessing = false) }
+        }
+    }
+
+    fun saveCurrentSketchToGallery() {
+        val bmp = _pencilStudio.value.filteredBitmap ?: _pencilStudio.value.sourceBitmap ?: return
+        viewModelScope.launch {
+            val res = pencilFilterEngine.saveSketchToPicturesGallery(bmp, "NEGM_Pencil_Anime")
+            res.onSuccess {
+                _pencilStudio.update {
+                    it.copy(
+                        statusMessage = if (settings.value.isArabic) "تم حفظ الرسمة في Pictures/NEGM_AI_STUDIO" else "Saved sketch to Pictures/NEGM_AI_STUDIO",
+                    )
+                }
+            }.onFailure { err ->
+                _pencilStudio.update { it.copy(statusMessage = err.localizedMessage ?: "Save failed") }
+            }
+        }
+    }
+
+    fun applyCurrentSketchToVideoScene(onApplied: () -> Unit) {
+        val bmp = _pencilStudio.value.filteredBitmap ?: _pencilStudio.value.sourceBitmap ?: return
+        viewModelScope.launch {
+            val file = pencilFilterEngine.saveSketchToInternalFile(bmp, "pencil_scene")
+            _workspace.update { it.copy(selectedStyle = VideoStyle.PENCIL_ANIME) }
+            setPickedImageUri(file.absolutePath)
+            _pencilStudio.update {
+                it.copy(
+                    savedSketchPath = file.absolutePath,
+                    statusMessage = if (settings.value.isArabic) "تم ربط الرسمة بالمشهد في استوديو الفيديو!" else "Sketch attached to active video scene!",
+                )
+            }
+            onApplied()
+        }
+    }
+
+    fun saveCurrentSketchPresetToCloud(name: String) {
+        val cfg = _pencilStudio.value.config
+        viewModelScope.launch {
+            val res = firestoreRepo.saveSketchPreset(
+                SketchPresetDoc(
+                    userId = currentUserId,
+                    name = name.ifBlank { cfg.preset.titleEn },
+                    preset = cfg.preset.name,
+                    lineStrength = cfg.lineStrength.toDouble(),
+                    contrast = cfg.contrast.toDouble(),
+                    textureIntensity = cfg.textureIntensity.toDouble(),
+                    invertInk = cfg.invertInk,
+                )
+            )
+            res.onSuccess {
+                _pencilStudio.update {
+                    it.copy(statusMessage = if (settings.value.isArabic) "تم حفظ الفلتر في سحابة Firebase" else "Saved preset to Firebase Cloud")
+                }
+            }.onFailure { err ->
+                _pencilStudio.update {
+                    it.copy(statusMessage = err.localizedMessage ?: "Cloud preset save failed")
+                }
+            }
+        }
+    }
+
+    fun applyCloudSketchPreset(doc: SketchPresetDoc) {
+        val preset = SketchFilterPreset.entries.firstOrNull { it.name == doc.preset } ?: SketchFilterPreset.GRAPHITE_PENCIL
+        setPencilFilterConfig(
+            PencilStudioConfig(
+                preset = preset,
+                lineStrength = doc.lineStrength.toFloat().coerceIn(0.3f, 2.2f),
+                contrast = doc.contrast.toFloat().coerceIn(0.5f, 2.4f),
+                textureIntensity = doc.textureIntensity.toFloat().coerceIn(0f, 1f),
+                invertInk = doc.invertInk,
+            )
+        )
+    }
+
+    fun observeCommentsForVideo(slug: String) = firestoreRepo.observeVideoComments(slug)
+
+    fun postVideoComment(slug: String, text: String, onDone: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val res = firestoreRepo.postVideoComment(slug, currentUserName, text)
+            onDone(res)
+        }
+    }
+
+    fun toggleVideoLike(slug: String, onDone: (Result<Boolean>) -> Unit) {
+        viewModelScope.launch {
+            val res = firestoreRepo.toggleLikeVideo(slug)
+            onDone(res)
+        }
+    }
+
+    fun updateCreatorProfile(displayName: String, bio: String, onDone: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            settingsRepo.setLocalCreatorName(displayName)
+            val res = if (firestoreRepo.isAvailable && currentUserId != "local_creator") {
+                firestoreRepo.updateCreatorBio(displayName, bio)
+            } else {
+                Result.success(Unit)
+            }
+            onDone(res)
         }
     }
 

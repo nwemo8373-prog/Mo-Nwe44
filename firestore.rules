@@ -90,8 +90,28 @@ service cloud.firestore {
         data.viewsCount is int && data.viewsCount >= 0 &&
         data.downloadsCount is int && data.downloadsCount >= 0 &&
         data.sharesCount is int && data.sharesCount >= 0 &&
+        (!('likesCount' in data) || (data.likesCount is int && data.likesCount >= 0)) &&
         data.createdAt is timestamp && data.createdAt <= request.time &&
         data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSketchPreset(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.preset in ['ORIGINAL', 'GRAPHITE_PENCIL', 'MANGA_INK', 'CHARCOAL_NOIR', 'CROSSHATCH_SKETCH', 'CYAN_BLUEPRINT'] &&
+        data.lineStrength is number && data.lineStrength >= 0.3 && data.lineStrength <= 2.2 &&
+        data.contrast is number && data.contrast >= 0.5 && data.contrast <= 2.4 &&
+        data.textureIntensity is number && data.textureIntensity >= 0.0 && data.textureIntensity <= 1.0 &&
+        data.invertInk is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVideoComment(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 600 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
     function isValidAdminLog(data) {
@@ -156,6 +176,19 @@ service cloud.firestore {
         allow delete: if isSignedIn() && isValidId(userId) && isValidId(projectId) &&
           (request.auth.uid == userId || isAdmin());
       }
+
+      match /sketch_presets/{presetId} {
+        allow get, list: if isSignedIn() && isValidId(userId) &&
+          (request.auth.uid == userId || isAdmin());
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(presetId) &&
+          request.auth.uid == userId &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'name', 'preset', 'lineStrength', 'contrast', 'textureIntensity', 'invertInk', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'preset', 'lineStrength', 'contrast', 'textureIntensity', 'invertInk', 'createdAt', 'updatedAt']) &&
+          isValidSketchPreset(incoming());
+        allow delete: if isSignedIn() && isValidId(userId) &&
+          (request.auth.uid == userId || isAdmin());
+      }
     }
 
     match /creators/{userId} {
@@ -190,7 +223,7 @@ service cloud.firestore {
       allow create: if isSignedIn() && isValidId(videoId) &&
         incoming().ownerId == request.auth.uid &&
         incoming().keys().hasAll(['ownerId', 'creatorName', 'slug', 'title', 'description', 'category', 'style', 'privacy', 'aspectRatio', 'quality', 'durationSec', 'viewsCount', 'downloadsCount', 'sharesCount', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['ownerId', 'creatorName', 'slug', 'title', 'description', 'category', 'style', 'privacy', 'aspectRatio', 'quality', 'durationSec', 'repostedFromSlug', 'viewsCount', 'downloadsCount', 'sharesCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'creatorName', 'slug', 'title', 'description', 'category', 'style', 'privacy', 'aspectRatio', 'quality', 'durationSec', 'repostedFromSlug', 'viewsCount', 'downloadsCount', 'sharesCount', 'likesCount', 'createdAt', 'updatedAt']) &&
         isValidPublicVideo(incoming());
       allow update: if isSignedIn() && isValidId(videoId) && isValidPublicVideo(incoming()) && (
         isAdmin() || (
@@ -201,17 +234,44 @@ service cloud.firestore {
         ) || (
           incoming().ownerId == existing().ownerId &&
           incoming().createdAt == existing().createdAt &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount', 'downloadsCount', 'sharesCount', 'updatedAt']) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount', 'downloadsCount', 'sharesCount', 'likesCount', 'updatedAt']) &&
           incoming().viewsCount >= existing().viewsCount &&
           incoming().viewsCount <= existing().viewsCount + 1 &&
           incoming().downloadsCount >= existing().downloadsCount &&
           incoming().downloadsCount <= existing().downloadsCount + 1 &&
           incoming().sharesCount >= existing().sharesCount &&
-          incoming().sharesCount <= existing().sharesCount + 1
+          incoming().sharesCount <= existing().sharesCount + 1 &&
+          (!('likesCount' in incoming()) || (
+            (!('likesCount' in existing()) && incoming().likesCount <= 1) ||
+            ('likesCount' in existing() && incoming().likesCount >= existing().likesCount - 1 && incoming().likesCount <= existing().likesCount + 1)
+          ))
         )
       );
       allow delete: if isSignedIn() && isValidId(videoId) &&
         (existing().ownerId == request.auth.uid || isAdmin());
+
+      match /comments/{commentId} {
+        allow get, list: if isSignedIn() && isValidId(videoId);
+        allow create: if isSignedIn() && isValidId(videoId) && isValidId(commentId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'authorName', 'text', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'authorName', 'text', 'createdAt']) &&
+          isValidVideoComment(incoming());
+        allow delete: if isSignedIn() && isValidId(videoId) &&
+          (existing().userId == request.auth.uid || isAdmin());
+      }
+
+      match /likes/{userId} {
+        allow get: if isSignedIn() && isValidId(videoId) && isValidId(userId);
+        allow create: if isSignedIn() && isValidId(videoId) && isValidId(userId) &&
+          request.auth.uid == userId &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'createdAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+        allow delete: if isSignedIn() && isValidId(videoId) && isValidId(userId) &&
+          (request.auth.uid == userId || isAdmin());
+      }
     }
 
     match /admin_logs/{logId} {

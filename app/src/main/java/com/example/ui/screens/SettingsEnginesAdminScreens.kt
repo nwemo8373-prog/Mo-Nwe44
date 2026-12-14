@@ -31,8 +31,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -170,6 +172,10 @@ fun SettingsAndProfileScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
+            var editName by androidx.compose.runtime.remember(creatorName) { androidx.compose.runtime.mutableStateOf(creatorName) }
+            var editBio by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+            var profileMsg by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = if (isArabic) "الملف الشخصي للمنشئ" else "Creator Profile",
@@ -178,7 +184,7 @@ fun SettingsAndProfileScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(creatorName, style = MaterialTheme.typography.titleMedium, color = NegmElectricBlue)
                 Text(
-                    text = creatorEmail ?: if (isArabic) "وضع الاستوديو المحلي (بدون Firebase)" else "Local Studio Mode (Offline)",
+                    text = creatorEmail ?: if (isArabic) "وضع الزائر المحلي • سجّل الدخول للمزامنة السحابية" else "Guest Local Mode • Sign in for Firebase sync",
                     style = MaterialTheme.typography.bodyMedium,
                     color = NegmTextSecondary,
                 )
@@ -186,6 +192,41 @@ fun SettingsAndProfileScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatusPill(text = "${projects.size} Projects", color = NegmViolet)
                     StatusPill(text = "${downloads.size} Downloads", color = NegmEmerald)
+                }
+
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.material3.OutlinedTextField(
+                    value = editName,
+                    onValueChange = { editName = it },
+                    label = { Text(if (isArabic) "اسم المنشئ العام" else "Creator Display Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.OutlinedTextField(
+                    value = editBio,
+                    onValueChange = { editBio = it },
+                    label = { Text(if (isArabic) "النبذة التعريفية (Bio)" else "Creator Bio") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        viewModel.updateCreatorProfile(editName, editBio) { res ->
+                            profileMsg = res.fold(
+                                onSuccess = { if (isArabic) "تم تحديث الملف الشخصي في Firebase" else "Creator profile updated!" },
+                                onFailure = { it.localizedMessage ?: "Failed to update profile" },
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (isArabic) "حفظ الملف الشخصي" else "Save Profile")
+                }
+                if (!profileMsg.isNullOrBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(profileMsg!!, style = MaterialTheme.typography.bodyMedium, color = NegmEmerald)
                 }
             }
         }
@@ -267,7 +308,9 @@ fun SettingsAndProfileScreen(
                     onClick = {
                         signOutFromStudio(context, credentialManager, scope, onSignedOut)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = NegmRose),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isLocalMode) NegmViolet else NegmRose,
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("sign_out_btn"),
@@ -276,7 +319,7 @@ fun SettingsAndProfileScreen(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         if (isLocalMode) {
-                            if (isArabic) "العودة لشاشة الدخول" else "Switch Account / Exit Local"
+                            if (isArabic) "تسجيل الدخول أو إنشاء حساب" else "Sign In / Create Account"
                         } else {
                             if (isArabic) "تسجيل الخروج" else "Sign Out"
                         }
